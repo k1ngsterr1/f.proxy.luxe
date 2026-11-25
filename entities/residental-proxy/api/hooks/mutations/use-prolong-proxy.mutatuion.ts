@@ -7,7 +7,7 @@ import { apiClient } from "@/shared/config/apiClient";
 interface ProlongProxyParams {
   orderId: string;
   type: string;
-  id: number | string;
+  id: number | string | string[];
   periodId: string;
   tariff?: string;
 }

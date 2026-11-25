@@ -126,6 +126,26 @@ const ProxyList: React.FC<Props> = ({
   const selectedProxies =
     externalSelectedProxies || Array.from(internalSelectedProxies);
 
+  const getIpv6OrderProxies = (proxy: Proxy): Proxy[] => {
+    const orderKey = proxy.orderId || proxy.order_id;
+    return orderKey
+      ? uniqueProxies.filter(
+          (item) => (item.orderId || item.order_id) === orderKey
+        )
+      : [proxy];
+  };
+  const selectedProxyItems = uniqueProxies.filter((proxy) =>
+    selectedProxies.includes(proxy.id)
+  );
+  const batchRenewalProxies =
+    type === "ipv6"
+      ? uniqueProxies.filter((proxy) =>
+          selectedProxyItems.some((selected) =>
+            getIpv6OrderProxies(selected).some((item) => item.id === proxy.id)
+          )
+        )
+      : selectedProxyItems;
+
   // Функция для получения сообщения о недостаточном балансе с fallback
   const getInsufficientFundsMessage = (
     cost: number,
@@ -366,7 +386,7 @@ const ProxyList: React.FC<Props> = ({
     const cost = calculateProlongationCost(
       type,
       prolongPeriod,
-      selectedProxies.length
+      batchRenewalProxies.length
     );
     const userBalance = Number(userData?.balance) || 0;
 
@@ -409,9 +429,7 @@ const ProxyList: React.FC<Props> = ({
     setForceClosePopup(false);
     console.log("Starting batch prolongation process");
 
-    const selectedProxiesArray = uniqueProxies.filter((p) =>
-      selectedProxies.includes(p.id)
-    );
+    const selectedProxiesArray = batchRenewalProxies;
 
     console.log(
       "Starting batch prolong for proxies:",
@@ -635,7 +653,9 @@ const ProxyList: React.FC<Props> = ({
     const cost = calculateProlongationCost(
       prolongProxy.type || type,
       prolongPeriod,
-      1,
+      prolongProxy.type === "ipv6"
+        ? getIpv6OrderProxies(prolongProxy).length
+        : 1,
       prolongProxy.prolong_price
     );
     const userBalance = Number(userData?.balance) || 0;
@@ -653,12 +673,16 @@ const ProxyList: React.FC<Props> = ({
       return;
     }
 
-    let idForSingleProlongHook: string | undefined;
+    let idForSingleProlongHook: string | string[] | undefined;
     // Use prolongProxy.type which is set when prolongProxy state is set
     if (prolongProxy.type === "isp") {
       idForSingleProlongHook = prolongProxy.id;
     } else if (prolongProxy.type === "resident") {
       idForSingleProlongHook = prolongProxy.package_key;
+    } else if (prolongProxy.type === "ipv6") {
+      idForSingleProlongHook = getIpv6OrderProxies(prolongProxy).map(
+        (item) => item.id
+      );
     } else {
       idForSingleProlongHook = prolongProxy.id;
     }
@@ -1111,7 +1135,7 @@ const ProxyList: React.FC<Props> = ({
     const cost = calculateProlongationCost(
       proxy.type || type,
       prolongPeriod,
-      1,
+      proxy.type === "ipv6" ? getIpv6OrderProxies(proxy).length : 1,
       proxy.prolong_price
     );
     const userBalance = Number(userData?.balance) || 0;
@@ -1793,11 +1817,11 @@ const ProxyList: React.FC<Props> = ({
             >
               {" "}
               <span>
-                {t("prolongBatchTitle", { count: selectedProxies.length })} ($
+                {t("prolongBatchTitle", { count: batchRenewalProxies.length })} ($
                 {calculateProlongationCost(
                   type,
                   prolongPeriod,
-                  selectedProxies.length
+                  batchRenewalProxies.length
                 ).toFixed(2)}
                 )
               </span>{" "}
@@ -2204,7 +2228,9 @@ const ProxyList: React.FC<Props> = ({
                               )} - $${calculateProlongationCost(
                                 proxy.type || type,
                                 prolongPeriod,
-                                1,
+                                proxy.type === "ipv6"
+                                  ? getIpv6OrderProxies(proxy).length
+                                  : 1,
                                 proxy.prolong_price
                               ).toFixed(2)}`}
                             >
@@ -2239,7 +2265,7 @@ const ProxyList: React.FC<Props> = ({
               {" "}
               <h3 style={popupTitleStyle}>
                 {(prolongProxy as any).isBatchOperation
-                  ? t("prolongBatchTitle", { count: selectedProxies.length })
+                  ? t("prolongBatchTitle", { count: batchRenewalProxies.length })
                   : t("prolongTitle")}
               </h3>{" "}
               <button
@@ -2305,12 +2331,14 @@ const ProxyList: React.FC<Props> = ({
                   ? calculateProlongationCost(
                       type,
                       prolongPeriod,
-                      selectedProxies.length
+                      batchRenewalProxies.length
                     ).toFixed(2)
                   : calculateProlongationCost(
                       prolongProxy.type || type,
                       prolongPeriod,
-                      1,
+                      prolongProxy.type === "ipv6"
+                        ? getIpv6OrderProxies(prolongProxy).length
+                        : 1,
                       prolongProxy.prolong_price
                     ).toFixed(2)}
               </div>
@@ -2322,14 +2350,18 @@ const ProxyList: React.FC<Props> = ({
                 }}
               >
                 {(prolongProxy as any).isBatchOperation
-                  ? `${selectedProxies.length} ${
-                      selectedProxies.length === 1 ? "proxy" : "proxies"
+                  ? `${batchRenewalProxies.length} ${
+                      batchRenewalProxies.length === 1 ? "proxy" : "proxies"
                     } × ${prolongPeriod}`
                   : prolongProxy.type === "resident"
                   ? t("residentPackageCostDetails", {
                       tariff: prolongProxy.tariff || "",
                     })
-                  : `1 proxy × ${prolongPeriod}`}
+                  : `${
+                      prolongProxy.type === "ipv6"
+                        ? getIpv6OrderProxies(prolongProxy).length
+                        : 1
+                    } proxy × ${prolongPeriod}`}
               </div>
             </div>{" "}
             <div style={popupButtonsContainerStyle}>

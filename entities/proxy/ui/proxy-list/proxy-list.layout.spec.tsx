@@ -82,16 +82,33 @@ describe("ProxyList action layout", () => {
     expect(await screen.findByText("prolongBatchVerify")).toBeInTheDocument();
   });
 
-  it("uses the individual IPv6 proxy ID for a single renewal", async () => {
+  it("shows the whole IPv6 order price and renews all its addresses from one row", async () => {
     render(<ProxyList type="ipv6" proxies={[
-      { id: "proxy-id", orderId: "local-order", order_id: "provider-order", ip: "2001:db8::1", type: "ipv6", protocol: "http", country: "US", login: "u", password: "p", package_list: [] },
+      { id: "proxy-id-1", orderId: "local-order", order_id: "provider-order", ip: "2001:db8::1", type: "ipv6", protocol: "http", country: "US", login: "u", password: "p", package_list: [] },
+      { id: "proxy-id-2", orderId: "local-order", order_id: "provider-order", ip: "2001:db8::2", type: "ipv6", protocol: "http", country: "US", login: "u", password: "p", package_list: [] },
     ]} />);
-    fireEvent.click(await screen.findByRole("button", { name: "table.buttons.prolong" }));
+    fireEvent.click((await screen.findAllByRole("button", { name: "table.buttons.prolong" }))[0]);
+    expect(screen.getByText("$0.16")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "prolongConfirm" }));
     expect(prolongMutation).toHaveBeenCalledWith(
-      expect.objectContaining({ orderId: "local-order", id: "proxy-id", type: "ipv6" }),
+      expect.objectContaining({ orderId: "local-order", id: ["proxy-id-1", "proxy-id-2"], type: "ipv6" }),
       expect.any(Object),
     );
+  });
+
+  it("expands a selected IPv6 address to its full order for batch renewal", async () => {
+    vi.mocked(apiClient.post).mockResolvedValue({ data: { status: "success" } });
+    render(<ProxyList type="ipv6" selectedProxies={["proxy-id-1"]} proxies={[
+      { id: "proxy-id-1", orderId: "local-order", order_id: "provider-order", ip: "2001:db8::1", type: "ipv6", protocol: "http", country: "US", login: "u", password: "p", package_list: [] },
+      { id: "proxy-id-2", orderId: "local-order", order_id: "provider-order", ip: "2001:db8::2", type: "ipv6", protocol: "http", country: "US", login: "u", password: "p", package_list: [] },
+    ]} />);
+    fireEvent.click(await screen.findByRole("button", { name: /prolongBatchTitle/ }));
+    expect(screen.getByText("$0.16")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "prolongConfirm" }));
+    await waitFor(() => expect(apiClient.post).toHaveBeenCalledWith(
+      "/api/v1/products/prolong",
+      { orderId: "local-order", type: "ipv6", id: ["proxy-id-1", "proxy-id-2"], periodId: "1m" },
+    ));
   });
 
   it("reports only renewed IDs to the parent after partial batch success", async () => {
