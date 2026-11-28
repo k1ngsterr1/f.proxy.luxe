@@ -1046,13 +1046,13 @@ const ProxyList: React.FC<Props> = ({
     uniqueProxies.forEach((proxy, index) => {
       if (proxy.type === "resident" && Array.isArray(proxy.package_list)) {
         if (index > 0 && type === "resident") return; // For resident, export only first package list
+        const host = proxy.ip;
         proxy.package_list.forEach((item) => {
-          const ip = "204.155.30.92";
           const login = item.login;
           const password = item.password;
           for (let port = 10000; port < 10000 + item.export.ports; port++) {
-            contentHttpFirstFormat += `${ip}:${port}:${login}:${password}\n`;
-            contentHttpSecondFormat += `${login}:${password}@${ip}:${port}\n`;
+            contentHttpFirstFormat += `${host}:${port}:${login}:${password}\n`;
+            contentHttpSecondFormat += `${login}:${password}@${host}:${port}\n`;
           }
         });
       } else {
@@ -1085,13 +1085,13 @@ const ProxyList: React.FC<Props> = ({
     uniqueProxies.forEach((proxy, index) => {
       if (proxy.type === "resident" && Array.isArray(proxy.package_list)) {
         if (index > 0 && type === "resident") return;
+        const host = proxy.ip;
         proxy.package_list.forEach((item) => {
-          const ip = "204.155.30.92";
           const login = item.login;
           const password = item.password;
           for (let port = 10000; port < 10000 + item.export.ports; port++) {
-            contentSocksFirstFormat += `${ip}:${port}:${login}:${password}\n`;
-            contentSocksSecondFormat += `socks5://${login}:${password}@${ip}:${port}\n`;
+            contentSocksFirstFormat += `${host}:${port}:${login}:${password}\n`;
+            contentSocksSecondFormat += `socks5://${login}:${password}@${host}:${port}\n`;
           }
         });
       } else {

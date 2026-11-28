@@ -16,6 +16,8 @@ import { TrafficBar } from "@/features/traffic-bar/traffic-bar";
 import { ResidentProxyConstructor } from "@/features/residental-proxy-constructor/residental-proxy-constructor";
 import { useUpdateProxy } from "@/entities/residental-proxy/api/hooks/mutations/use-update-list-resident.mutation";
 
+const RESIDENT_PROXY_HOST = "res.proxy-seller.com";
+
 export default function ProxyPage() {
   const i18n = useTranslations();
   const t = useTranslations("personal-proxy");
@@ -151,7 +153,7 @@ export default function ProxyPage() {
           item.package_list.forEach((pkg) => {
             flatProxies.push({
               id: pkg.id.toString(),
-              ip: "204.155.30.92",
+              ip: RESIDENT_PROXY_HOST,
               type: proxyType,
               ports:
                 pkg.export.ports >= 3

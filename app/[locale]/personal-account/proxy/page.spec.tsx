@@ -1,10 +1,17 @@
 import React from "react";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import ProxyPage from "./page";
 
 const mocks = vi.hoisted(() => ({
   prolongProxy: vi.fn(),
+  residentLists: [] as Array<Record<string, unknown>>,
 }));
 
 vi.mock("next-intl", () => ({
@@ -47,7 +54,7 @@ vi.mock("@/entities/proxy/hooks/queries/use-get-all-proxies.queries", () => {
           login: "",
           password: "",
           package_items: [],
-          package_list: [],
+          package_list: mocks.residentLists,
           package_info: {
             package_key: "resident-package-key",
             traffic_limit: 10 * 1073741824,
@@ -116,7 +123,62 @@ vi.mock(
   }),
 );
 
-describe("ProxyPage resident renewal", () => {
+afterEach(() => {
+  cleanup();
+  mocks.residentLists.length = 0;
+  vi.unstubAllGlobals();
+});
+
+function openResidentList() {
+  mocks.residentLists.push({
+    id: 101,
+    title: "Test list",
+    login: "test-login",
+    password: "test-password",
+    geo: [{ country: "UA" }],
+    export: { ports: 2, ext: "txt" },
+    rotation: -1,
+  });
+  render(<ProxyPage />);
+  fireEvent.click(screen.getByRole("button", { name: "RESIDENT" }));
+}
+
+describe("ProxyPage resident proxies", () => {
+  it("shows the gateway from the provider's residential exports", async () => {
+    openResidentList();
+
+    expect(await screen.findByText("res.proxy-seller.com")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["exportHttp", "test-login:test-password@res.proxy-seller.com:10000"],
+    ["exportSocks", "socks5://test-login:test-password@res.proxy-seller.com:10000"],
+  ])("uses the same gateway in %s", async (label, expectedLine) => {
+    const createObjectURL = vi.fn((_file: Blob) => "blob:resident-export");
+    vi.stubGlobal(
+      "URL",
+      class extends URL {
+        static createObjectURL = createObjectURL;
+        static revokeObjectURL = vi.fn();
+      },
+    );
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    openResidentList();
+    await screen.findByText("test-login");
+
+    fireEvent.click(screen.getByRole("button", { name: "export" }));
+    fireEvent.click(screen.getByText(label));
+
+    const [[file]] = createObjectURL.mock.calls;
+    const content = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(reader.error);
+      reader.readAsText(file);
+    });
+    expect(content.split("\n")).toContain(expectedLine);
+  });
+
   it("keeps package renewal functional when the provider returns no proxy lists", async () => {
     render(<ProxyPage />);
 
