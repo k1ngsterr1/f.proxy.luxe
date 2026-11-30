@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 
-import { getProxyCopyLines } from "./proxy-copy.ts";
+import { getProxyCopyLines } from "./proxy-copy";
 
 const baseProxy = {
   login: "user",
