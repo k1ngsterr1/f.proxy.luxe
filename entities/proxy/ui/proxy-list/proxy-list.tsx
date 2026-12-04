@@ -122,6 +122,8 @@ const ProxyList: React.FC<Props> = ({
 
   const [uniqueProxies, setUniqueProxies] = useState<Proxy[]>([]);
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
+  const residentGatewayUnavailable =
+    type === "resident" && !uniqueProxies[0]?.ip;
 
   const selectedProxies =
     externalSelectedProxies || Array.from(internalSelectedProxies);
@@ -1045,8 +1047,8 @@ const ProxyList: React.FC<Props> = ({
     let contentHttpSecondFormat = "";
     uniqueProxies.forEach((proxy, index) => {
       if (proxy.type === "resident" && Array.isArray(proxy.package_list)) {
-        if (index > 0 && type === "resident") return; // For resident, export only first package list
         const host = proxy.ip;
+        if (!host || (index > 0 && type === "resident")) return;
         proxy.package_list.forEach((item) => {
           const login = item.login;
           const password = item.password;
@@ -1084,8 +1086,8 @@ const ProxyList: React.FC<Props> = ({
     let contentSocksSecondFormat = "";
     uniqueProxies.forEach((proxy, index) => {
       if (proxy.type === "resident" && Array.isArray(proxy.package_list)) {
-        if (index > 0 && type === "resident") return;
         const host = proxy.ip;
+        if (!host || (index > 0 && type === "resident")) return;
         proxy.package_list.forEach((item) => {
           const login = item.login;
           const password = item.password;
@@ -1377,7 +1379,8 @@ const ProxyList: React.FC<Props> = ({
     display: "flex",
     alignItems: "center",
     gap: "8px",
-    cursor: "pointer",
+    cursor: residentGatewayUnavailable ? "not-allowed" : "pointer",
+    opacity: residentGatewayUnavailable ? 0.55 : 1,
     fontSize: "14px",
     position: "relative",
   };
@@ -1831,6 +1834,7 @@ const ProxyList: React.FC<Props> = ({
             <button
               type="button"
               style={exportButtonStyle}
+              disabled={residentGatewayUnavailable}
               onClick={() => {
                 setCopyMenuOpen(!copyMenuOpen);
                 setExportMenuOpen(false);
@@ -1872,6 +1876,7 @@ const ProxyList: React.FC<Props> = ({
             {" "}
             <button
               style={exportButtonStyle}
+              disabled={residentGatewayUnavailable}
               onClick={() => {
                 setExportMenuOpen(!exportMenuOpen);
                 setCopyMenuOpen(false);
@@ -2041,7 +2046,7 @@ const ProxyList: React.FC<Props> = ({
                       data-label={t("table.headers.ipAddress")}
                       style={tableCellEmphasisStyle}
                     >
-                      {proxy.ip}
+                      {proxy.ip || "—"}
                     </td>{" "}
                     <td
                       data-label={t("table.headers.protocol")}
@@ -2132,6 +2137,7 @@ const ProxyList: React.FC<Props> = ({
                           <button
                             type="button"
                             style={actionButtonStyle}
+                            disabled={residentGatewayUnavailable}
                             onClick={() => copyProxy(proxy)}
                             title={t("table.buttons.copy")}
                           >
@@ -2140,6 +2146,7 @@ const ProxyList: React.FC<Props> = ({
                           {type === "resident" && (
                             <button
                               style={actionButtonStyle}
+                              disabled={residentGatewayUnavailable}
                               onClick={() => exportResidentProxyToTxt(proxy)}
                               title={t("table.buttons.downloadList")}
                             >

@@ -7,7 +7,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import ProxyPage from "./page";
+import ProxyPage from "./proxy-page";
 
 const mocks = vi.hoisted(() => ({
   prolongProxy: vi.fn(),
@@ -23,6 +23,10 @@ vi.mock("next/link", () => ({
   default: ({ children, href }: React.PropsWithChildren<{ href: string }>) => (
     <a href={href}>{children}</a>
   ),
+}));
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn() }),
 }));
 
 vi.mock("@/shared/utils/use-is-mobile", () => ({
@@ -126,10 +130,13 @@ vi.mock(
 afterEach(() => {
   cleanup();
   mocks.residentLists.length = 0;
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
-function openResidentList() {
+const gatewayIp = "192.0.2.42";
+
+function openResidentList(residentGatewayIp: string | null = gatewayIp) {
   mocks.residentLists.push({
     id: 101,
     title: "Test list",
@@ -139,20 +146,20 @@ function openResidentList() {
     export: { ports: 2, ext: "txt" },
     rotation: -1,
   });
-  render(<ProxyPage />);
+  render(<ProxyPage residentGatewayIp={residentGatewayIp} />);
   fireEvent.click(screen.getByRole("button", { name: "RESIDENT" }));
 }
 
 describe("ProxyPage resident proxies", () => {
-  it("shows the gateway from the provider's residential exports", async () => {
+  it("shows the resolved gateway IPv4 address in the table", async () => {
     openResidentList();
 
-    expect(await screen.findByText("res.proxy-seller.com")).toBeInTheDocument();
+    expect(await screen.findByText(gatewayIp)).toBeInTheDocument();
   });
 
   it.each([
-    ["exportHttp", "test-login:test-password@res.proxy-seller.com:10000"],
-    ["exportSocks", "socks5://test-login:test-password@res.proxy-seller.com:10000"],
+    ["exportHttp", `test-login:test-password@${gatewayIp}:10000`],
+    ["exportSocks", `socks5://test-login:test-password@${gatewayIp}:10000`],
   ])("uses the same gateway in %s", async (label, expectedLine) => {
     const createObjectURL = vi.fn((_file: Blob) => "blob:resident-export");
     vi.stubGlobal(
@@ -179,8 +186,17 @@ describe("ProxyPage resident proxies", () => {
     expect(content.split("\n")).toContain(expectedLine);
   });
 
+  it("keeps the package accessible and disables downloads without an address", async () => {
+    openResidentList(null);
+
+    expect(await screen.findByText("gateway-unavailable")).toBeInTheDocument();
+    expect(screen.getByLabelText("residentTariff")).toHaveValue("10 Gb");
+    expect(screen.getByRole("button", { name: "export" })).toBeDisabled();
+    expect(screen.getByTitle("table.buttons.downloadList")).toBeDisabled();
+  });
+
   it("keeps package renewal functional when the provider returns no proxy lists", async () => {
-    render(<ProxyPage />);
+    render(<ProxyPage residentGatewayIp={gatewayIp} />);
 
     fireEvent.click(screen.getByRole("button", { name: "RESIDENT" }));
 
