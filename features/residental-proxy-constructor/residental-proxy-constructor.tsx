@@ -35,8 +35,10 @@ const radioCheckedStyle: React.CSSProperties = {
 
 export const ResidentProxyConstructor = ({
   package_key,
+  formId,
 }: {
   package_key: string;
+  formId: string;
 }) => {
   const i18n = useTranslations("residentProxy");
   const [isMobile, setIsMobile] = useState(false);
@@ -621,11 +623,14 @@ export const ResidentProxyConstructor = ({
 
       {/* Export Section */}
       <div
+        id={formId}
+        tabIndex={-1}
         style={{
           backgroundColor: "rgba(243, 214, 117, 0.05)",
           border: "1px solid rgba(243, 214, 117, 0.2)",
           borderRadius: "8px",
           padding: isMobile ? "16px" : "20px",
+          scrollMarginTop: "96px",
         }}
       >
         <h3

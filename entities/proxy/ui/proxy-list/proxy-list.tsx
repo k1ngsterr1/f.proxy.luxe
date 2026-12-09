@@ -68,6 +68,7 @@ export interface Proxy {
 export interface Props {
   proxies: Proxy[] | undefined;
   residentPackage?: Proxy;
+  residentSetupHref?: string;
   type: string; // "isp", "ipv6", "resident", etc.
   onDelete?: (proxyId: string, packageKey?: string) => void;
   onEdit?: (proxy: Proxy) => void;
@@ -81,6 +82,7 @@ export interface Props {
 const ProxyList: React.FC<Props> = ({
   proxies,
   residentPackage,
+  residentSetupHref,
   type,
   onDelete,
   onEdit,
@@ -1923,8 +1925,22 @@ const ProxyList: React.FC<Props> = ({
         {uniqueProxies.length === 0 ? (
           <div style={emptyStateContainerStyle}>
             <AlertCircle style={emptyStateIconStyle} />
-            <h3 style={emptyStateTitleStyle}>{t("emptyTitle")}</h3>
-            <p style={emptyStateDescriptionStyle}>{t("emptyDescription")}</p>
+            <h3 style={emptyStateTitleStyle}>
+              {t(residentSetupHref ? "residentSetupTitle" : "emptyTitle")}
+            </h3>
+            <p style={emptyStateDescriptionStyle}>
+              {t(
+                residentSetupHref ? "residentSetupDescription" : "emptyDescription",
+              )}
+            </p>
+            {residentSetupHref && (
+              <a
+                href={residentSetupHref}
+                style={{ ...batchActionButtonStyle, textDecoration: "none" }}
+              >
+                {t("createResidentList")}
+              </a>
+            )}
           </div>
         ) : (
         <div className="proxy-table-container" style={tableContainerStyle}>

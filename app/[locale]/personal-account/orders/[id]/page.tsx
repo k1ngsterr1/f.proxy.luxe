@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -27,6 +28,7 @@ export default function OrderDetailPage() {
   const alertT = useTranslations("alert");
   const { id } = useParams();
   const orderId = Array.isArray(id) ? id[0] : id;
+  const queryClient = useQueryClient();
   const {
     data: order,
     isLoading,
@@ -142,9 +144,15 @@ export default function OrderDetailPage() {
     };
 
     finishOrder(payload, {
-      onSuccess: (order: any) => {
-        localStorage.setItem("proxyType", order.type);
-        navigate.push(`/personal-account/proxy`);
+      onSuccess: () => {
+        const orderType = order?.type;
+        void queryClient.invalidateQueries({
+          queryKey: orderType ? ["proxyList", orderType] : ["proxyList"],
+        });
+        const path = "/personal-account/proxy";
+        navigate.push(
+          orderType ? `${path}?type=${encodeURIComponent(orderType)}` : path,
+        );
       },
       onError: (error: any) => {
         const responseMessage = error?.response?.data?.message;

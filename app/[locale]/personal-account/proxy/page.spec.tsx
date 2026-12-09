@@ -7,10 +7,12 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import Page from "./page";
 import ProxyPage from "./proxy-page";
 
 const mocks = vi.hoisted(() => ({
   prolongProxy: vi.fn(),
+  packageActive: false,
   residentLists: [] as Array<Record<string, unknown>>,
 }));
 
@@ -27,6 +29,14 @@ vi.mock("next/link", () => ({
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn() }),
+}));
+
+vi.mock("next/server", () => ({
+  connection: vi.fn(),
+}));
+
+vi.mock("@/shared/server/resident-gateway", () => ({
+  getResidentGatewayIp: async () => "192.0.2.42",
 }));
 
 vi.mock("@/shared/utils/use-is-mobile", () => ({
@@ -61,6 +71,9 @@ vi.mock("@/entities/proxy/hooks/queries/use-get-all-proxies.queries", () => {
           package_list: mocks.residentLists,
           package_info: {
             package_key: "resident-package-key",
+            get is_active() {
+              return mocks.packageActive;
+            },
             traffic_limit: 10 * 1073741824,
             traffic_usage: 0,
             rotation: 60,
@@ -123,12 +136,17 @@ vi.mock("@/features/traffic-bar/traffic-bar", () => ({
 vi.mock(
   "@/features/residental-proxy-constructor/residental-proxy-constructor",
   () => ({
-    ResidentProxyConstructor: () => <div data-testid="resident-constructor" />,
+    ResidentProxyConstructor: ({ formId }: { formId: string }) => (
+      <div id={formId}>
+        <div data-testid="resident-constructor" />
+      </div>
+    ),
   }),
 );
 
 afterEach(() => {
   cleanup();
+  mocks.packageActive = false;
   mocks.residentLists.length = 0;
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -151,6 +169,29 @@ function openResidentList(residentGatewayIp: string | null = gatewayIp) {
 }
 
 describe("ProxyPage resident proxies", () => {
+  it("opens the resident tab from the paid order link", async () => {
+    render(await Page({ searchParams: Promise.resolve({ type: "resident" }) }));
+
+    expect(await screen.findByTestId("resident-constructor")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "RESIDENT" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+
+  it("takes a user with an active package and no lists to the list form", async () => {
+    mocks.packageActive = true;
+    render(<ProxyPage residentGatewayIp={gatewayIp} />);
+    fireEvent.click(screen.getByRole("button", { name: "RESIDENT" }));
+
+    const link = await screen.findByRole("link", { name: "createResidentList" });
+    expect(screen.getByText("residentSetupTitle")).toBeInTheDocument();
+    expect(link).toHaveAttribute("href", "#resident-list-setup");
+    expect(document.getElementById("resident-list-setup")).toContainElement(
+      screen.getByTestId("resident-constructor"),
+    );
+  });
+
   it("shows the resolved gateway IPv4 address in the table", async () => {
     openResidentList();
 

@@ -16,30 +16,27 @@ import { TrafficBar } from "@/features/traffic-bar/traffic-bar";
 import { ResidentProxyConstructor } from "@/features/residental-proxy-constructor/residental-proxy-constructor";
 import { useUpdateProxy } from "@/entities/residental-proxy/api/hooks/mutations/use-update-list-resident.mutation";
 
+const PROXY_TABS = ["isp", "ipv6", "resident"] as const;
+const RESIDENT_LIST_SETUP_ID = "resident-list-setup";
+type ProxyType = (typeof PROXY_TABS)[number];
+
 interface ProxyPageProps {
+  initialProxyType?: ProxyType;
   residentGatewayIp: string | null;
 }
 
-export default function ProxyPage({ residentGatewayIp }: ProxyPageProps) {
+export default function ProxyPage({
+  initialProxyType = "isp",
+  residentGatewayIp,
+}: ProxyPageProps) {
   const i18n = useTranslations();
   const t = useTranslations("personal-proxy");
-  const [proxy, setProxy] = useState<string | null>(null);
+  const [proxyType, setProxyType] = useState(initialProxyType);
   const [package_key, setPackage_key] = useState<string | null>(null);
   const isMobile = useIsMobile();
   const [selectedOrderIds, setSelectedOrderIds] = useState<string[]>([]);
   const [allProxies, setAllProxies] = useState<any[]>([]);
   const [selectedProxies, setSelectedProxies] = useState<string[]>([]);
-
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      const storedEmail = localStorage.getItem("proxy");
-      setProxy(storedEmail);
-    }
-  }, []);
-
-  const [proxyType, setProxyType] = useState<any>(
-    proxy === null ? "isp" : proxy
-  );
 
   const { updateProxy, isUpdating } = useUpdateProxy();
 
@@ -65,6 +62,11 @@ export default function ProxyPage({ residentGatewayIp }: ProxyPageProps) {
   const { data: proxies, isLoading, isError, error } = useProxyList(proxyType);
   const rawResidentPackage =
     proxyType === "resident" ? proxies?.data?.items?.[0] : undefined;
+  const residentSetupHref =
+    rawResidentPackage?.package_info?.is_active === true &&
+    !proxies?.data?.items?.some((item) => item.package_list?.length)
+      ? `#${RESIDENT_LIST_SETUP_ID}`
+      : undefined;
   const residentPackage: ProxyListProxy | undefined = rawResidentPackage
     ? {
         id:
@@ -367,10 +369,11 @@ export default function ProxyPage({ residentGatewayIp }: ProxyPageProps) {
           flexWrap: isMobile ? "wrap" : "nowrap",
         }}
       >
-        {["isp", "ipv6", "resident"].map((type) => (
+        {PROXY_TABS.map((type) => (
           <button
             key={type}
-            onClick={() => setProxyType(type as "isp" | "ipv6" | "resident")}
+            aria-pressed={proxyType === type}
+            onClick={() => setProxyType(type)}
             style={{
               padding: buttonPadding,
               backgroundColor:
@@ -459,6 +462,7 @@ export default function ProxyPage({ residentGatewayIp }: ProxyPageProps) {
             <ProxyList
               proxies={allProxies}
               residentPackage={residentPackage}
+              residentSetupHref={residentSetupHref}
               type={proxyType}
               onEdit={handleEditProxy}
               selectedProxies={selectedProxies}
@@ -508,7 +512,10 @@ export default function ProxyPage({ residentGatewayIp }: ProxyPageProps) {
 
       {proxyType === "resident" && package_key && (
         <div>
-          <ResidentProxyConstructor package_key={package_key} />
+          <ResidentProxyConstructor
+            package_key={package_key}
+            formId={RESIDENT_LIST_SETUP_ID}
+          />
         </div>
       )}
     </div>
